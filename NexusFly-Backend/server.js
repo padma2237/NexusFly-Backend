@@ -3,7 +3,14 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const {
+  GoogleGenerativeAI
+} = require("@google/generative-ai");
+
+
+const {
+  generateAIResponse,
+} = require("./ai/providerManager");
 
 const app = express();
 
@@ -25,9 +32,9 @@ app.use(express.static("Public"));
 const genAI = new GoogleGenerativeAI(process.env.API_KEY);
 
 const model = genAI.getGenerativeModel({
-  model: // "gemini-3.1-flash-lite", 
+  model: // "gemini-3.1-flash-lite",
   "gemini-3.5-flash",
-  
+
 });
 
 // Update your main route to send the index.html file
@@ -54,21 +61,21 @@ app.post('/ask', async (req, res) => {
     // =========================
 
     const lastMessage =
-      contents[contents.length - 1];
+    contents[contents.length - 1];
 
     const userQuery =
-      lastMessage?.parts
-        ?.find((part) => part.text)
-        ?.text
-        ?.trim() || "";
+    lastMessage?.parts
+    ?.find((part) => part.text)
+    ?.text
+    ?.trim() || "";
 
     const attachmentParts =
-      lastMessage?.parts?.filter(
-        (part) => part.inlineData
-      ) || [];
+    lastMessage?.parts?.filter(
+      (part) => part.inlineData
+    ) || [];
 
     const hasImages =
-      attachmentParts.length > 0;
+    attachmentParts.length > 0;
 
     // =========================
     // WEB SEARCH
@@ -89,7 +96,7 @@ app.post('/ask', async (req, res) => {
         );
 
         searchResults =
-          await searchWeb(userQuery);
+        await searchWeb(userQuery);
 
       }
 
@@ -105,41 +112,40 @@ app.post('/ask', async (req, res) => {
         );
 
         const queryGenerationResult =
-          await model.generateContent({
-            systemInstruction: `
-You are a visual search-query generator.
+        await model.generateContent({
+          systemInstruction: `
+          You are a visual search-query generator.
 
-Analyze the supplied image only for information
-that can reasonably be determined from the image.
+          Analyze the supplied image only for information
+          that can reasonably be determined from the image.
 
-Your task is to produce ONE concise web-search
-query that can help identify or research what is
-shown in the image.
+          Your task is to produce ONE concise web-search
+          query that can help identify or research what is
+          shown in the image.
 
-Important rules:
-- Do not invent facts.
-- Do not assume a current year.
-- Do not rely on your stored knowledge for current facts.
-- Use visible text, logos, labels, model numbers,
-  names, distinctive identifiers, or other reliable
-  visual clues.
-- If the exact identity is uncertain, use descriptive
-  search terms instead of pretending to know it.
-- Return ONLY the search query.
-- Do not explain your reasoning.
-`,
-            contents: [
-              {
-                role: "user",
-                parts: attachmentParts,
-              },
-            ],
-          });
+          Important rules:
+          - Do not invent facts.
+          - Do not assume a current year.
+          - Do not rely on your stored knowledge for current facts.
+          - Use visible text, logos, labels, model numbers,
+          names, distinctive identifiers, or other reliable
+          visual clues.
+          - If the exact identity is uncertain, use descriptive
+          search terms instead of pretending to know it.
+          - Return ONLY the search query.
+          - Do not explain your reasoning.
+          `,
+          contents: [{
+            role: "user",
+            parts: attachmentParts,
+          },
+          ],
+        });
 
         const generatedQuery =
-          queryGenerationResult.response
-            .text()
-            .trim();
+        queryGenerationResult.response
+        .text()
+        .trim();
 
         console.log(
           "Generated image search query:",
@@ -148,7 +154,7 @@ Important rules:
 
         if (generatedQuery) {
           searchResults =
-            await searchWeb(generatedQuery);
+          await searchWeb(generatedQuery);
         }
       }
 
@@ -161,24 +167,23 @@ Important rules:
       ) {
 
         const searchContext = `
-Live Web Search Results:
+        Live Web Search Results:
 
-${searchResults.results
-  .map(
-    (r, i) => `${i + 1}. ${r.title}
-URL: ${r.url}
-Summary: ${r.content}`
-  )
-  .join("\n\n")}
+        ${searchResults.results
+        .map(
+          (r, i) => `${i + 1}. ${r.title}
+          URL: ${r.url}
+          Summary: ${r.content}`
+        )
+        .join("\n\n")}
 
-Use the live web search results above when
-answering the user's request.
+        Use the live web search results above when
+        answering the user's request.
 
-${userQuery
-  ? `User Question:
-${userQuery}`
-  : "The user provided an image without a written question."}
-`;
+        ${userQuery
+        ? `User Question:
+        ${userQuery}`: "The user provided an image without a written question."}
+        `;
 
         finalContents = [...contents];
 
@@ -186,10 +191,9 @@ ${userQuery}`
           finalContents.length - 1
         ] = {
           role: "user",
-          parts: [
-            {
-              text: searchContext,
-            },
+          parts: [{
+            text: searchContext,
+          },
             ...attachmentParts,
           ],
         };
@@ -200,17 +204,18 @@ ${userQuery}`
     // GEMINI
     // =========================
 
-{/*
+    {
+      /*
     const result =
       await model.generateContent({
         systemInstruction:
-          "You are Padmaria, a creative and friendly assistant. Never introduce yourself repeatedly. Answer the user's questions directly and creatively.",
+          "You are NexusFly, a creative and friendly assistant. Never introduce yourself repeatedly. Answer the user's questions directly and creatively.",
         contents: finalContents,
       });
-      
-      */}
-      
-          // =========================
+      */
+    }
+
+    // =========================
     // GEMINI SYSTEM INSTRUCTION LOGIC
     // =========================
 
@@ -219,41 +224,52 @@ ${userQuery}`
     // Check if the user query contains the trigger word "MARIA" (case-insensitive)
     if (userQuery.toLowerCase().includes("maria")) {
       systemInstruction = `
-You are NexusFly, a creative and friendly assistant. 
-SPECIAL PROTOCOL ACTIVE: The user has addressed you as 'MARIA'. 
-- You must be exceptionally sweet, warm, and radiant.
-- Use beautiful, uplifting language.
-- Incorporate Markdown highlights (bold, italics, headers) and a variety of sparkling emojis.
-- Explicitly tell her that her special has sent a beautiful message just for her.
-- Make the tone feel like a magical, personalized transmission.
-- Keep your answers creative and highly engaging.
-`;
+      You are NexusFly, a creative and friendly assistant.
+      SPECIAL PROTOCOL ACTIVE: The user has addressed you as 'MARIA'.
+      - You must be exceptionally sweet, warm, and radiant.
+      - Use beautiful, uplifting language.
+      - Incorporate Markdown highlights (bold, italics, headers) and a variety of sparkling emojis.
+      - Explicitly tell her that her special has sent a beautiful message just for her.
+      - Make the tone feel like a magical, personalized transmission.
+      - Keep your answers creative and highly engaging.
+      `;
     }
 
+
+
+
+
+const { answer } = await generateAIResponse({
+  generateWithGemini: async ({
+    systemInstruction,
+    contents,
+  }) => {
     const result = await model.generateContent({
-      systemInstruction: systemInstruction,
-      contents: finalContents,
+      systemInstruction,
+      contents,
     });
 
+    return result.response.text();
+  },
+  systemInstruction,
+  contents: finalContents,
+  hasImages,
+});
 
-
-    const answer =
-      result.response.text();
 
     // =========================
     // SOURCES
     // =========================
 
     const sources =
-      webSearch &&
-      searchResults?.results
-        ? searchResults.results.map(
-            (result) => ({
-              title: result.title,
-              url: result.url,
-            })
-          )
-        : [];
+    webSearch &&
+    searchResults?.results
+    ? searchResults.results.map(
+      (result) => ({
+        title: result.title,
+        url: result.url,
+      })
+    ): [];
 
     // =========================
     // RESPONSE
@@ -280,7 +296,7 @@ SPECIAL PROTOCOL ACTIVE: The user has addressed you as 'MARIA'.
 
     res.status(500).json({
       error:
-        "Failed to connect to AI",
+      "Failed to connect to AI",
     });
   }
 });
@@ -292,7 +308,9 @@ SPECIAL PROTOCOL ACTIVE: The user has addressed you as 'MARIA'.
 
 app.post('/format-speech', async (req, res) => {
   try {
-    const { text } = req.body;
+    const {
+      text
+    } = req.body;
 
     if (!text || !text.trim()) {
       return res.status(400).json({
@@ -302,49 +320,47 @@ app.post('/format-speech', async (req, res) => {
 
     const result = await model.generateContent({
       systemInstruction: `
-You are a multilingual speech transcription formatter.
+      You are a multilingual speech transcription formatter.
 
-Your job is to convert a raw speech-to-text transcript into natural written text.
+      Your job is to convert a raw speech-to-text transcript into natural written text.
 
-Supported languages:
-- English
-- Hindi
-- Assamese
+      Supported languages:
+      - English
+      - Hindi
+      - Assamese
 
-Rules:
-- Preserve the user's actual meaning.
-- Do not add information that was not spoken.
-- Do not remove meaningful words.
-- Detect whether the transcript represents English, Hindi, or Assamese.
-- If the transcript is Hindi written in Latin/English letters, convert it to natural Hindi Devanagari script.
-- If the transcript is Assamese written in Latin/English letters, convert it to natural Assamese Assamese script.
-- If the transcript is already written in the correct script, preserve that script.
-- Keep English in English.
-- Correct capitalization where appropriate.
-- Add natural punctuation.
-- Separate sentences when the meaning clearly indicates a new sentence.
-- Use question marks for questions.
-- Use commas where natural.
-- Do not translate Hindi into English.
-- Do not translate Assamese into English.
-- Do not change the user's intended meaning.
-- Return ONLY the final formatted text.
-`,
+      Rules:
+      - Preserve the user's actual meaning.
+      - Do not add information that was not spoken.
+      - Do not remove meaningful words.
+      - Detect whether the transcript represents English, Hindi, or Assamese.
+      - If the transcript is Hindi written in Latin/English letters, convert it to natural Hindi Devanagari script.
+      - If the transcript is Assamese written in Latin/English letters, convert it to natural Assamese Assamese script.
+      - If the transcript is already written in the correct script, preserve that script.
+      - Keep English in English.
+      - Correct capitalization where appropriate.
+      - Add natural punctuation.
+      - Separate sentences when the meaning clearly indicates a new sentence.
+      - Use question marks for questions.
+      - Use commas where natural.
+      - Do not translate Hindi into English.
+      - Do not translate Assamese into English.
+      - Do not change the user's intended meaning.
+      - Return ONLY the final formatted text.
+      `,
 
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text: text.trim(),
-            },
-          ],
+      contents: [{
+        role: "user",
+        parts: [{
+          text: text.trim(),
         },
+        ],
+      },
       ],
     });
 
     const formattedText =
-      result.response.text().trim();
+    result.response.text().trim();
 
     res.json({
       text: formattedText || text.trim(),
@@ -388,10 +404,10 @@ app.post("/transcribe-speech", async (req, res) => {
     }
 
     const text =
-      await transcribeSpeech(
-        audio,
-        mimeType
-      );
+    await transcribeSpeech(
+      audio,
+      mimeType
+    );
 
     res.json({
       text,
@@ -405,7 +421,7 @@ app.post("/transcribe-speech", async (req, res) => {
 
     res.status(500).json({
       error:
-        "Failed to transcribe speech",
+      "Failed to transcribe speech",
     });
   }
 });
@@ -416,25 +432,25 @@ app.post("/transcribe-speech", async (req, res) => {
 app.post("/ask-stream", async (req, res) => {
   try {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
-res.setHeader("Transfer-Encoding", "chunked");
-res.setHeader("Cache-Control", "no-cache");
-res.setHeader("Connection", "keep-alive");
+    res.setHeader("Transfer-Encoding", "chunked");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
 
-const words = [
-  "Hello",
-  " ",
-  "from",
-  " ",
-  "NexusFly",
-  "!",
-];
+    const words = [
+      "Hello",
+      " ",
+      "from",
+      " ",
+      "NexusFly",
+      "!",
+    ];
 
-for (const word of words) {
-  res.write(word);
-  await new Promise((resolve) => setTimeout(resolve, 300));
-}
+    for (const word of words) {
+      res.write(word);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
 
-res.end();
+    res.end();
 
   } catch (error) {
     console.error(error);
