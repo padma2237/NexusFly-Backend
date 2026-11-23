@@ -239,7 +239,7 @@ app.post('/ask', async (req, res) => {
 
 
 
-const { answer } = await generateAIResponse({
+const { answer, provider } = await generateAIResponse({
   generateWithGemini: async ({
     systemInstruction,
     contents,
@@ -278,6 +278,7 @@ const { answer } = await generateAIResponse({
     res.json({
       answer,
       sources,
+      provider,
     });
 
   } catch (error) {
