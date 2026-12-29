@@ -32,16 +32,14 @@ app.use(express.static("Public"));
 const genAI = new GoogleGenerativeAI(process.env.API_KEY);
 
 const model = genAI.getGenerativeModel({
-  model: // "gemini-3.1-flash-lite",
-  "gemini-3.5-flash",
-
+  model: "gemini-3.1-flash-lite",
+  // "gemini-3.5-flash",
 });
 
 // Update your main route to send the index.html file
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'Public', 'index.html'));
 });
-
 
 
 app.post('/ask', async (req, res) => {
@@ -236,25 +234,25 @@ app.post('/ask', async (req, res) => {
     }
 
 
+    const {
+      answer,
+      provider
+    } = await generateAIResponse( {
+        generateWithGemini: async ({
+          systemInstruction,
+          contents,
+        }) => {
+          const result = await model.generateContent({
+            systemInstruction,
+            contents,
+          });
 
-
-
-const { answer, provider } = await generateAIResponse({
-  generateWithGemini: async ({
-    systemInstruction,
-    contents,
-  }) => {
-    const result = await model.generateContent({
-      systemInstruction,
-      contents,
-    });
-
-    return result.response.text();
-  },
-  systemInstruction,
-  contents: finalContents,
-  hasImages,
-});
+          return result.response.text();
+        },
+        systemInstruction,
+        contents: finalContents,
+        hasImages,
+      });
 
 
     // =========================
