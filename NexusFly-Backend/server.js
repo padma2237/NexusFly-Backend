@@ -14,9 +14,99 @@ const {
 
 const app = express();
 
+
+const TIME_ZONE = "Asia/Kolkata";
+
+function getCurrentDateContext() {
+  const now = new Date();
+
+  return `
+CURRENT DATE AND TIME CONTEXT:
+- Current date: ${now.toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: TIME_ZONE,
+  })}
+- Current time: ${now.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+    timeZone: TIME_ZONE,
+  })}
+- Timezone: ${TIME_ZONE}
+
+IMPORTANT:
+- This is the authoritative current date and time.
+- Never claim that today's date or year is different.
+- Do not use your training data to determine today's date.
+- Distinguish historical events from current events.
+- If uncertain about a current fact, verify it using web search.
+`;
+}
+
+
 const {
   searchWeb
 } = require("./services/webSearch");
+
+
+
+function getSearchOptions(query) {
+  const q = query.toLowerCase();
+
+  const todayTerms = [
+    "today",
+    "right now",
+    "breaking news",
+    "latest news",
+    "happening now",
+    "current news",
+    "news today",
+    "what happened today",
+  ];
+
+  const recentTerms = [
+    "latest",
+    "recent",
+    "new update",
+    "this week",
+    "this month",
+    "upcoming",
+    "newly released",
+    "current version",
+  ];
+
+  const isNews =
+    todayTerms.some(term => q.includes(term));
+
+  const isRecent =
+    recentTerms.some(term => q.includes(term));
+
+  if (isNews) {
+    return {
+      topic: "news",
+      timeRange: "day",
+    };
+  }
+
+  if (isRecent) {
+    return {
+      topic: "general",
+      timeRange: "month",
+    };
+  }
+
+  return {
+    topic: "general",
+  };
+}
+
+
+
+
 
 const {
   transcribeSpeech,
@@ -93,8 +183,19 @@ app.post('/ask', async (req, res) => {
           userQuery
         );
 
-        searchResults =
-        await searchWeb(userQuery);
+        const searchOptions =
+  getSearchOptions(userQuery);
+
+console.log(
+  "Search Options:",
+  searchOptions
+);
+
+searchResults =
+  await searchWeb(
+    userQuery,
+    searchOptions
+  );
 
       }
 
@@ -151,8 +252,18 @@ app.post('/ask', async (req, res) => {
         );
 
         if (generatedQuery) {
-          searchResults =
-          await searchWeb(generatedQuery);
+          
+          
+          const searchOptions =
+  getSearchOptions(generatedQuery);
+
+searchResults =
+  await searchWeb(
+    generatedQuery,
+    searchOptions
+  );
+          
+          
         }
       }
 
@@ -233,6 +344,10 @@ app.post('/ask', async (req, res) => {
       `;
     }
 
+systemInstruction += `
+
+${getCurrentDateContext()}
+`;
 
     const {
       answer,
